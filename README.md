@@ -1,6 +1,6 @@
 # homebrew-minbar
 
-Homebrew tap for [MinBar](https://github.com/oauramos/minbar), a macOS menu bar on SketchyBar.
+Homebrew tap for [MinBar](https://github.com/oauramos/minbar), a native macOS menu bar.
 
 ```sh
 brew install oauramos/minbar/minbar

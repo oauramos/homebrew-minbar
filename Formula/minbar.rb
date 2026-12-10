@@ -2,26 +2,21 @@
 # copies it into the tap (github.com/oauramos/homebrew-minbar, Formula/).
 #
 # Release:
-#   1. Bump MINBAR_VERSION in cli/common.sh, tag vX.Y.Z, push the tag.
+#   1. Bump the version in Cargo.toml ([workspace.package]), tag vX.Y.Z, push the tag.
 #   2. curl -fsSL https://github.com/oauramos/minbar/archive/refs/tags/vX.Y.Z.tar.gz | shasum -a 256
 #   3. Update url + sha256 below, copy this file into the tap, commit "minbar X.Y.Z".
 # Check locally: brew style Formula/minbar.rb; in a tap: brew audit --strict --new minbar,
 # brew install --build-from-source minbar, brew test minbar.
-# Users tap felixkratz/formulae and `brew trust --formula felixkratz/formulae/sketchybar`
-# first: Homebrew neither taps nor trusts a dependency's tap on its own.
 class Minbar < Formula
-  desc "Menu bar on SketchyBar: app menus, workspaces, controls, a bell and clawd"
+  desc "Native menu bar: app menus, workspaces, controls, a bell and clawd"
   homepage "https://github.com/oauramos/minbar"
-  url "https://github.com/oauramos/minbar/archive/refs/tags/v0.2.2.tar.gz"
-  sha256 "3e7cc04ee0fc559d98efb07198c1431af37b435eb740fc928086894be0839e5d"
+  url "https://github.com/oauramos/minbar/archive/refs/tags/v0.3.0.tar.gz"
+  sha256 "fc3b4dfc58b82a04c01e09713cf0d4856308419bac69edaa6003eb49fc0122dd"
   license all_of: ["GPL-3.0-only", "MIT"]
   head "https://github.com/oauramos/minbar.git", branch: "main"
 
-  depends_on "blueutil"
-  depends_on "felixkratz/formulae/sketchybar"
-  depends_on "gum"
-  depends_on "jq"
-  # mic-cam reads CoreAudio's per-process objects, new in macOS 14.2.
+  depends_on "rust" => :build
+  # The mic/camera watcher reads CoreAudio's per-process objects, new in macOS 14.2.
   depends_on macos: :sonoma
 
   # Simple Icons as a font (CC0): the brand logos Nerd Fonts lacks.
@@ -33,21 +28,18 @@ class Minbar < Formula
   def install
     resource("simple-icons-font").stage(buildpath/"si")
     system "make", "install", "PREFIX=#{prefix}", "RUNTIME_PREFIX=#{opt_prefix}",
-           "SI_DIR=#{buildpath}/si", "CC=#{ENV.cc}"
+           "SI_DIR=#{buildpath}/si"
   end
 
   def caveats
     <<~EOS
-      Set MinBar up (settings, the signed app, launchd agents, permissions;
-      it also offers the fonts, which are casks a formula cannot depend on):
+      Set MinBar up (settings, the signed app, launchd agents, permissions):
         minbar setup
-      Or install the fonts yourself:
-        brew install --cask font-hack-nerd-font font-sf-pro
-      Keep its macOS permissions across sketchybar upgrades (once per Mac):
+      Keep its macOS permissions across upgrades (once per Mac):
         minbar identity create
-      After `brew upgrade minbar` or `brew upgrade sketchybar`:
+      After `brew upgrade minbar`:
         minbar restart
-      If sketchybar runs as a brew service too, stop it (two bars would draw):
+      If SketchyBar runs as a brew service, stop it (two bars would draw):
         brew services stop sketchybar
     EOS
   end
@@ -57,6 +49,12 @@ class Minbar < Formula
     assert_path_exists libexec/"minbar/menus"
     assert_path_exists libexec/"minbar/menubar-alpha"
     assert_path_exists libexec/"minbar/mic-cam"
+    assert_predicate pkgshare/"bar/minbarrc", :executable?
+    assert_match "minbar-bar-v#{version}", shell_output("#{libexec}/minbar/minbar-bar --version")
+    assert_path_exists pkgshare/"fonts/HackNerdFont-MinBar.ttf"
+    # One executable, told apart by the name it runs under.
+    assert_match "-l | -s id/alias", shell_output("#{libexec}/minbar/menus")
+    assert_match "mic-cam --watch", shell_output("#{libexec}/minbar/mic-cam --bogus 2>&1", 64)
     assert_match "tailscale", (pkgshare/"fonts/simple-icons.tsv").read
   end
 end
